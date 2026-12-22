@@ -72,7 +72,7 @@
   .contador output { min-width: 48px; text-align: center; font-weight: 600; font-variant-numeric: tabular-nums; }
 
   .foto { padding: 0; border: 0; border-radius: 8px; background: none; cursor: zoom-in; }
-  .foto img { display: block; width: 116px; height: auto; border-radius: 8px; }
+  .foto img { display: block; width: 116px; height: 116px; object-fit: cover; border-radius: 8px; }
   dialog { padding: 0; border: 0; border-radius: 14px; background: #111; width: min(92vw, 520px); overflow: hidden; }
   dialog::backdrop { background: rgb(0 0 0 / .75); }
   dialog img { display: block; width: 100%; height: auto; }
@@ -136,7 +136,7 @@
   </footer>
 </main>
 <dialog id="visor">
-  <img id="visor-foto" alt="" width="357" height="316">
+  <img id="visor-foto" alt="" width="382" height="254">
   <button type="button" id="visor-cerrar">Cerrar</button>
 </dialog>
 
@@ -260,12 +260,7 @@ function mostrarConexion() {
 }
 
 function recibir(snap) {
-  const remoto = snap.val();
-  if (!remoto) {
-    estadoSync('El enlace de la lista compartida no es válido. Pedí el enlace de nuevo.', true);
-    return;
-  }
-  const items = remoto.items || {};
+  const items = snap.val() || {};
   // Primera vez en este dispositivo: se suma lo que ya estaba marcado acá.
   const primeraVez = leer(CLAVE_LISTA) !== lista;
   for (const f of filas) {
@@ -294,6 +289,19 @@ function recibir(snap) {
   mostrarConexion();
 }
 
+// Las fotos no están en el repositorio, que es público: se guardan en la lista
+// privada (valijas/CODIGO/fotos) y solo las ve quien tiene el enlace.
+function cargarFotos(db, base) {
+  document.querySelectorAll('[data-foto]').forEach(async boton => {
+    try {
+      const src = (await db.get(db.ref(base, 'valijas/' + lista + '/fotos/' + boton.dataset.foto))).val();
+      if (typeof src !== 'string' || !src.startsWith('data:image/jpeg;base64,')) return;
+      boton.replaceChildren(crear('img', { src, alt: '' }));
+      boton.hidden = false;
+    } catch (e) { console.error(e); }
+  });
+}
+
 async function conectar() {
   if (fb || conectando) return;
   conectando = true;
@@ -305,12 +313,17 @@ async function conectar() {
     await sesion.authStateReady();
     if (!sesion.currentUser) await auth.signInAnonymously(sesion);
     const base = db.getDatabase(a);
+    if (!(await db.get(db.ref(base, 'valijas/' + lista + '/creada'))).exists()) {
+      estadoSync('El enlace de la lista compartida no es válido. Pedí el enlace de nuevo.', true);
+      return;
+    }
     fb = { update: db.update, items: db.ref(base, 'valijas/' + lista + '/items'), lista: false, conectado: false };
     db.onValue(db.ref(base, '.info/connected'), s => { fb.conectado = s.val() === true; mostrarConexion(); });
-    db.onValue(db.ref(base, 'valijas/' + lista), recibir, e => {
+    db.onValue(fb.items, recibir, e => {
       console.error(e);
       estadoSync('No se pudo abrir la lista compartida. Pedí el enlace de nuevo.', true);
     });
+    cargarFotos(db, base);
   } catch (e) {
     console.error(e);
     estadoSync('Sin conexión. Los cambios se guardan acá y se comparten al volver internet.', true);
@@ -348,7 +361,7 @@ function ajustarAlto(nota) {
 
 function verFoto(src, nombre) {
   $('visor-foto').src = src;
-  $('visor-foto').alt = 'Foto de ejemplo: ' + nombre;
+  $('visor-foto').alt = 'Foto: ' + nombre;
   $('visor').showModal();
 }
 $('visor').onclick = e => { if (e.target.id !== 'visor-foto') $('visor').close(); };
@@ -376,10 +389,11 @@ function crearFila(item) {
   }
 
   if (item.foto) {
-    const src = 'fotos/' + item.id + '.jpg';
-    const boton = crear('button', { type: 'button', className: 'foto', onclick: () => verFoto(src, item.foto) },
-      crear('img', { src, alt: '', width: 357, height: 316 }));
-    boton.setAttribute('aria-label', 'Ver foto de ejemplo: ' + item.foto);
+    // La foto es privada: llega de Firebase con el código de la lista (ver cargarFotos).
+    const boton = crear('button', { type: 'button', className: 'foto', hidden: true });
+    boton.dataset.foto = item.id;
+    boton.onclick = () => verFoto(boton.firstChild.src, item.foto);
+    boton.setAttribute('aria-label', 'Ver foto: ' + item.foto);
     li.append(boton);
   }
 
