@@ -72,10 +72,10 @@
   .contador output { min-width: 48px; text-align: center; font-weight: 600; font-variant-numeric: tabular-nums; }
 
   .foto { padding: 0; border: 0; border-radius: 8px; background: none; cursor: zoom-in; }
-  .foto img { display: block; width: 116px; height: 116px; object-fit: cover; border-radius: 8px; }
-  dialog { padding: 0; border: 0; border-radius: 14px; background: #111; width: min(92vw, 520px); overflow: hidden; }
+  .foto img { display: block; width: 102px; height: 136px; object-fit: cover; border-radius: 8px; }
+  dialog { padding: 0; border: 0; border-radius: 14px; background: #111; width: min(92vw, 420px); overflow: hidden; }
   dialog::backdrop { background: rgb(0 0 0 / .75); }
-  dialog img { display: block; width: 100%; height: auto; }
+  dialog img { display: block; width: 100%; height: auto; max-height: calc(100dvh - 110px); object-fit: contain; }
   dialog button {
     width: 100%; min-height: 48px; border: 0; background: #111; color: #fff; cursor: pointer;
     font: 600 16px Inter, system-ui, sans-serif;
@@ -136,7 +136,7 @@
   </footer>
 </main>
 <dialog id="visor">
-  <img id="visor-foto" alt="" width="382" height="254">
+  <img id="visor-foto" alt="" width="286" height="382">
   <button type="button" id="visor-cerrar">Cerrar</button>
 </dialog>
 
@@ -171,7 +171,7 @@ const SECCIONES = [
     { id: 'blanco', cant: 1, nombre: 'Prenda/outfit blanco', foto: 'White Experience' },
     { id: 'fluo', cant: 1, nombre: 'Prenda/outfit fluo', foto: 'Fiesta Fluo' },
     { id: 'bizarro', cant: 1, nombre: 'Prenda/outfit bizarro', foto: 'Fiesta Bizarra' },
-    { id: 'negro', cant: 1, nombre: 'Prenda/outfit negro' },
+    { id: 'negro', cant: 1, nombre: 'Prenda/outfit negro', foto: 'Total Black' },
     { id: 'velas', cant: 1, nombre: 'Prenda/outfit para Show de Velas', foto: 'Show de Velas' }
   ]},
   { titulo: 'Documentación', items: [
