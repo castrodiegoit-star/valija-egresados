@@ -71,6 +71,17 @@
   .contador button:disabled { color: #b5b5b0; cursor: default; }
   .contador output { min-width: 48px; text-align: center; font-weight: 600; font-variant-numeric: tabular-nums; }
 
+  .foto { padding: 0; border: 0; border-radius: 8px; background: none; cursor: zoom-in; }
+  .foto img { display: block; width: 116px; height: auto; border-radius: 8px; }
+  dialog { padding: 0; border: 0; border-radius: 14px; background: #111; width: min(92vw, 520px); overflow: hidden; }
+  dialog::backdrop { background: rgb(0 0 0 / .75); }
+  dialog img { display: block; width: 100%; height: auto; }
+  dialog button {
+    width: 100%; min-height: 48px; border: 0; background: #111; color: #fff; cursor: pointer;
+    font: 600 16px Inter, system-ui, sans-serif;
+  }
+  dialog button:focus-visible { outline-color: #fff; outline-offset: -5px; }
+
   textarea {
     grid-column: 1 / -1; width: calc(100% - 40px); margin-left: 40px; display: block;
     font: 400 16px/1.35 Inter, system-ui, sans-serif; color: var(--tinta);
@@ -124,6 +135,10 @@
     Desarrollado por Diego David Castro
   </footer>
 </main>
+<dialog id="visor">
+  <img id="visor-foto" alt="" width="357" height="316">
+  <button type="button" id="visor-cerrar">Cerrar</button>
+</dialog>
 
 <script>
 // Los id identifican lo guardado: si se edita la lista, no cambiarlos.
@@ -149,15 +164,15 @@ const SECCIONES = [
     { id: 'zapatillas-barro', cant: 1, nombre: 'Par de zapatillas auxiliares', detalle: 'Para las actividades que incluyan barro' }
   ]},
   { titulo: 'Indumentaria especial', items: [
-    { id: 'camiseta', nombre: 'Camiseta de Argentina' },
-    { id: 'disfraz', cant: 1, nombre: 'Disfraz' },
-    { id: 'rojo', cant: 1, nombre: 'Prenda/outfit rojo' },
-    { id: 'estudiante', cant: 1, nombre: 'Prenda/outfit de estudiante' },
-    { id: 'blanco', cant: 1, nombre: 'Prenda/outfit blanco' },
-    { id: 'fluo', cant: 1, nombre: 'Prenda/outfit fluo' },
-    { id: 'bizarro', cant: 1, nombre: 'Prenda/outfit bizarro' },
+    { id: 'camiseta', nombre: 'Camiseta de Argentina', foto: 'Fiesta Argentina' },
+    { id: 'disfraz', cant: 1, nombre: 'Disfraz', foto: 'Fiesta de Disfraces' },
+    { id: 'rojo', cant: 1, nombre: 'Prenda/outfit rojo', foto: 'Red & White' },
+    { id: 'estudiante', cant: 1, nombre: 'Prenda/outfit de estudiante', foto: 'Fiesta del Estudiante' },
+    { id: 'blanco', cant: 1, nombre: 'Prenda/outfit blanco', foto: 'White Experience' },
+    { id: 'fluo', cant: 1, nombre: 'Prenda/outfit fluo', foto: 'Fiesta Fluo' },
+    { id: 'bizarro', cant: 1, nombre: 'Prenda/outfit bizarro', foto: 'Fiesta Bizarra' },
     { id: 'negro', cant: 1, nombre: 'Prenda/outfit negro' },
-    { id: 'velas', cant: 1, nombre: 'Prenda/outfit para Show de Velas' }
+    { id: 'velas', cant: 1, nombre: 'Prenda/outfit para Show de Velas', foto: 'Show de Velas' }
   ]},
   { titulo: 'Documentación', items: [
     { id: 'ficha', nombre: 'Ficha médica', detalle: 'Impresa, firmada y sellada por el médico. También la del pasajero acompañante.' },
@@ -331,6 +346,13 @@ function ajustarAlto(nota) {
   nota.style.height = nota.scrollHeight + 2 + 'px';
 }
 
+function verFoto(src, nombre) {
+  $('visor-foto').src = src;
+  $('visor-foto').alt = 'Foto de ejemplo: ' + nombre;
+  $('visor').showModal();
+}
+$('visor').onclick = e => { if (e.target.id !== 'visor-foto') $('visor').close(); };
+
 function crearFila(item) {
   const total = item.cant || 1;
   const d = datos[item.id] = Object.assign({ tengo: 0, nota: '' }, datos[item.id]);
@@ -351,6 +373,14 @@ function crearFila(item) {
     mas.setAttribute('aria-label', 'Sumar uno: ' + item.nombre);
     valor = crear('output');
     li.append(crear('div', { className: 'contador' }, menos, valor, mas));
+  }
+
+  if (item.foto) {
+    const src = 'fotos/' + item.id + '.jpg';
+    const boton = crear('button', { type: 'button', className: 'foto', onclick: () => verFoto(src, item.foto) },
+      crear('img', { src, alt: '', width: 357, height: 316 }));
+    boton.setAttribute('aria-label', 'Ver foto de ejemplo: ' + item.foto);
+    li.append(boton);
   }
 
   const nota = crear('textarea', { rows: 1, maxLength: 500, value: d.nota, placeholder: 'Observación' });
