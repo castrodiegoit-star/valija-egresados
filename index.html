@@ -90,6 +90,8 @@
 
   .aviso { margin: 28px 0 0; font-weight: 600; }
   #error { color: var(--naranja-texto); }
+  #sync { margin: 8px 0 0; font-size: 14px; color: var(--gris); }
+  #sync.problema { color: var(--naranja-texto); font-weight: 600; }
   footer { margin-top: 44px; color: var(--gris); font-size: 14px; }
   [hidden] { display: none !important; }
 
@@ -112,12 +114,13 @@
       </div>
     </div>
     <div class="barra"><div id="barra"></div></div>
+    <p id="sync" role="status" hidden></p>
   </div>
   <p class="aviso" id="error" role="alert" hidden>Este navegador no está guardando los cambios. Abrí la página fuera del modo incógnito.</p>
   <div id="lista"></div>
   <p class="aviso" id="completo" hidden>¡Tenés todo! Valija lista para el viaje.</p>
   <footer>
-    Lo que marcás y anotás queda guardado solo en este dispositivo.<br>
+    <span id="donde">Lo que marcás y anotás queda guardado solo en este dispositivo.</span><br>
     Desarrollado por Diego David Castro
   </footer>
 </main>
@@ -175,6 +178,148 @@ function guardar() {
   catch (e) { $('error').hidden = false; }
 }
 
+/* ---- Lista compartida ----
+   El enlace privado termina en #lista=CODIGO. El código es la llave de la lista:
+   no se escribe en este archivo, que es público. Sin código, la página guarda
+   solo en el dispositivo. Los datos de abajo identifican al proyecto y no dan
+   acceso; las reglas están en viborita/database.rules.json (valijas). */
+const FIREBASE_CONFIG = {
+  apiKey: 'AIzaSyAKN75BgxlaAJH1hxMbpYRqZROsc-JO9FI',
+  authDomain: 'viborita-neon.firebaseapp.com',
+  databaseURL: 'https://viborita-neon-default-rtdb.firebaseio.com',
+  projectId: 'viborita-neon',
+  appId: '1:1000000440034:web:0b8b66484104ef1436c0bb'
+};
+const SDK = 'https://www.gstatic.com/firebasejs/13.1.0/';
+const CLAVE_LISTA = 'valija-egresados-lista';
+// Cambios hechos acá que todavía no llegaron a Firebase: { 'jeans/tengo': true }
+const CLAVE_PEND = 'valija-egresados-pendientes';
+let lista = '', pendientes = {}, fb = null, relojEnvio = 0, conectando = false;
+
+function leer(clave) { try { return localStorage.getItem(clave); } catch (e) { return null; } }
+function escribir(clave, valor) { try { localStorage.setItem(clave, valor); } catch (e) {} }
+
+function estadoSync(texto, problema = false) {
+  $('sync').hidden = false;
+  if ($('sync').textContent !== texto) $('sync').textContent = texto;
+  $('sync').classList.toggle('problema', problema);
+}
+
+function marcarCambio(id, campo) {
+  if (!lista) return;
+  pendientes[id + '/' + campo] = true;
+  escribir(CLAVE_PEND, JSON.stringify(pendientes));
+  clearTimeout(relojEnvio);
+  relojEnvio = setTimeout(enviar, campo === 'nota' ? 600 : 0);
+}
+
+async function enviar() {
+  clearTimeout(relojEnvio);
+  if (!fb || !fb.lista) return;
+  const cambios = {};
+  for (const f of filas) for (const campo of ['tengo', 'nota']) {
+    const ruta = f.id + '/' + campo;
+    if (pendientes[ruta]) cambios[ruta] = f.d[campo];
+  }
+  if (!Object.keys(cambios).length) return;
+  mostrarConexion();
+  try {
+    await fb.update(fb.items, cambios);
+    for (const f of filas) for (const campo of ['tengo', 'nota']) {
+      const ruta = f.id + '/' + campo;
+      if (ruta in cambios && cambios[ruta] === f.d[campo]) delete pendientes[ruta];
+    }
+    escribir(CLAVE_PEND, JSON.stringify(pendientes));
+    mostrarConexion();
+  } catch (e) {
+    console.error(e);
+    estadoSync('No se pudo guardar en la lista compartida. Quedó guardado en este dispositivo.', true);
+  }
+}
+
+function mostrarConexion() {
+  if (!fb || !fb.lista) return;
+  if (!fb.conectado) estadoSync('Sin conexión. Los cambios se guardan acá y se comparten al volver internet.', true);
+  else if (Object.keys(pendientes).length) estadoSync('Guardando…');
+  else estadoSync('Lista compartida, al día');
+}
+
+function recibir(snap) {
+  const remoto = snap.val();
+  if (!remoto) {
+    estadoSync('El enlace de la lista compartida no es válido. Pedí el enlace de nuevo.', true);
+    return;
+  }
+  const items = remoto.items || {};
+  // Primera vez en este dispositivo: se suma lo que ya estaba marcado acá.
+  const primeraVez = leer(CLAVE_LISTA) !== lista;
+  for (const f of filas) {
+    const r = Object.assign({ tengo: 0, nota: '' }, items[f.id]);
+    if (primeraVez) {
+      if (f.d.tengo > r.tengo) pendientes[f.id + '/tengo'] = true;
+      const mia = f.d.nota.trim();
+      if (mia && !r.nota.includes(mia)) {
+        if (r.nota) f.d.nota = (r.nota + ' / ' + mia).slice(0, 500);
+        pendientes[f.id + '/nota'] = true;
+      }
+    }
+    if (!pendientes[f.id + '/tengo']) f.d.tengo = Math.min(f.total, r.tengo);
+    if (!pendientes[f.id + '/nota']) f.d.nota = r.nota;
+  }
+  if (primeraVez) {
+    escribir(CLAVE_PEND, JSON.stringify(pendientes));
+    escribir(CLAVE_LISTA, lista);
+  }
+  guardar(); actualizar();
+  if (!fb.lista) {
+    fb.lista = true;
+    $('donde').textContent = 'Lo que se marca y anota se ve en todos los dispositivos que tengan el enlace.';
+    enviar();
+  }
+  mostrarConexion();
+}
+
+async function conectar() {
+  if (fb || conectando) return;
+  conectando = true;
+  try {
+    const [app, auth, db] = await Promise.all(
+      ['app', 'auth', 'database'].map(m => import(SDK + 'firebase-' + m + '.js')));
+    const a = app.getApps().find(x => x.name === 'valija') || app.initializeApp(FIREBASE_CONFIG, 'valija');
+    const sesion = auth.getAuth(a);
+    await sesion.authStateReady();
+    if (!sesion.currentUser) await auth.signInAnonymously(sesion);
+    const base = db.getDatabase(a);
+    fb = { update: db.update, items: db.ref(base, 'valijas/' + lista + '/items'), lista: false, conectado: false };
+    db.onValue(db.ref(base, '.info/connected'), s => { fb.conectado = s.val() === true; mostrarConexion(); });
+    db.onValue(db.ref(base, 'valijas/' + lista), recibir, e => {
+      console.error(e);
+      estadoSync('No se pudo abrir la lista compartida. Pedí el enlace de nuevo.', true);
+    });
+  } catch (e) {
+    console.error(e);
+    estadoSync('Sin conexión. Los cambios se guardan acá y se comparten al volver internet.', true);
+    setTimeout(conectar, 10000);
+  } finally { conectando = false; }
+}
+
+function iniciarSync() {
+  const m = location.hash.match(/^#lista=([A-Za-z0-9]{24})$/);
+  lista = m ? m[1] : leer(CLAVE_LISTA) || '';
+  if (location.hash.startsWith('#lista=') && !m) {
+    estadoSync('El enlace está incompleto. Copialo entero de nuevo.', true);
+    lista = '';
+  }
+  addEventListener('hashchange', () => location.reload());
+  if (!lista) return;
+  if (!m) history.replaceState(null, '', '#lista=' + lista);
+  try { pendientes = JSON.parse(leer(CLAVE_PEND)) || {}; } catch (e) {}
+  estadoSync('Conectando con la lista compartida…');
+  addEventListener('online', conectar);
+  document.addEventListener('visibilitychange', () => { if (document.hidden) enviar(); });
+  conectar();
+}
+
 function crear(tag, props = {}, ...hijos) {
   const el = Object.assign(document.createElement(tag), props);
   el.append(...hijos);
@@ -195,7 +340,7 @@ function crearFila(item) {
   if (item.detalle) texto.append(crear('small', { textContent: item.detalle }));
   const li = crear('li', { className: 'item' }, crear('label', {}, check, texto));
 
-  const poner = n => { d.tengo = Math.max(0, Math.min(total, n)); guardar(); actualizar(); };
+  const poner = n => { d.tengo = Math.max(0, Math.min(total, n)); marcarCambio(item.id, 'tengo'); guardar(); actualizar(); };
   check.onchange = () => poner(check.checked ? total : 0);
 
   let menos, mas, valor;
@@ -208,15 +353,16 @@ function crearFila(item) {
     li.append(crear('div', { className: 'contador' }, menos, valor, mas));
   }
 
-  const nota = crear('textarea', { rows: 1, value: d.nota, placeholder: 'Observación' });
+  const nota = crear('textarea', { rows: 1, maxLength: 500, value: d.nota, placeholder: 'Observación' });
   nota.setAttribute('aria-label', 'Observación: ' + item.nombre);
-  nota.oninput = () => { d.nota = nota.value; ajustarAlto(nota); guardar(); };
+  nota.oninput = () => { d.nota = nota.value; ajustarAlto(nota); marcarCambio(item.id, 'nota'); guardar(); };
   li.append(nota);
 
-  const fila = { li, nota, listo: () => d.tengo >= total, pintar() {
+  const fila = { id: item.id, d, total, li, nota, listo: () => d.tengo >= total, pintar() {
     check.checked = fila.listo();
     li.classList.toggle('listo', fila.listo());
     li.hidden = filtro === 'falta' && fila.listo();
+    if (nota.value !== d.nota) { nota.value = d.nota; ajustarAlto(nota); }
     if (valor) {
       valor.textContent = d.tengo + '/' + total;
       menos.disabled = d.tengo === 0;
@@ -253,6 +399,7 @@ botones.forEach(b => b.onclick = () => {
 addEventListener('resize', ajustarNotas);
 if (document.fonts) document.fonts.ready.then(ajustarNotas);
 guardar(); actualizar(); ajustarNotas();
+iniciarSync();
 </script>
 </body>
 </html>
