@@ -1,0 +1,258 @@
+<!DOCTYPE html>
+<html lang="es-AR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#ff5000">
+<meta name="robots" content="noindex">
+<title>¿Qué llevar? Mi valija de egresados</title>
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🧳</text></svg>">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Anton&family=Inter:wght@400;600;700&display=swap" rel="stylesheet">
+<style>
+  :root {
+    color-scheme: light;
+    --papel: #f4f4f2; --tinta: #111; --gris: #5f5f5b; --linea: #d5d5d0;
+    --naranja: #ff5000; --naranja-texto: #b83a00;
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0; color: var(--tinta); background-color: var(--papel);
+    background-image: radial-gradient(#e2e2de 1px, transparent 1.4px);
+    background-size: 7px 7px;
+    font: 400 17px/1.4 Inter, system-ui, sans-serif;
+  }
+  .hoja { max-width: 860px; margin: 0 auto; padding: 0 16px 40px; }
+  h1 {
+    font: 400 clamp(46px, 13vw, 84px)/1.05 Anton, Impact, sans-serif;
+    text-transform: uppercase; margin: 0; padding: 32px 0 14px;
+  }
+
+  .avance {
+    position: sticky; top: 0; z-index: 2; margin: 0 -16px; padding: 12px 16px;
+    background: var(--papel); border-bottom: 2px solid var(--tinta);
+  }
+  .avance-fila { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+  #cuenta { font-weight: 700; font-variant-numeric: tabular-nums; }
+  .filtros { display: flex; border: 2px solid var(--tinta); border-radius: 10px; overflow: hidden; flex: none; }
+  .filtros button {
+    font: 600 15px Inter, system-ui, sans-serif; border: 0; background: #fff; color: var(--tinta);
+    min-height: 40px; padding: 0 14px; cursor: pointer;
+  }
+  .filtros button[aria-pressed="true"] { background: var(--tinta); color: #fff; }
+  .barra { height: 8px; margin-top: 10px; border-radius: 4px; background: var(--linea); overflow: hidden; }
+  .barra div { height: 100%; width: 0; background: var(--naranja); transition: width .25s; }
+
+  h2 { font-size: 18px; font-weight: 700; text-transform: uppercase; margin: 34px 0 6px; }
+  ul { list-style: none; margin: 0; padding: 0; }
+  .item {
+    display: grid; grid-template-columns: 1fr auto; gap: 4px 12px; align-items: center;
+    padding: 8px 0; border-bottom: 1px solid var(--linea);
+  }
+  .item label { display: flex; align-items: center; gap: 12px; min-height: 44px; cursor: pointer; }
+  .item input[type=checkbox] {
+    appearance: none; flex: none; width: 28px; height: 28px; margin: 0; cursor: pointer;
+    border: 2px solid var(--tinta); border-radius: 8px; background: #fff center/20px no-repeat;
+  }
+  .item input[type=checkbox]:checked {
+    background-color: var(--naranja); border-color: var(--naranja);
+    background-image: url("data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 20 20' fill='none' stroke='white' stroke-width='3.5' stroke-linecap='round' stroke-linejoin='round'><path d='M4 10.5l4 4 8-9'/></svg>");
+  }
+  .item small { display: block; color: var(--gris); font-size: 14px; }
+  .listo .nombre { color: var(--gris); text-decoration: line-through; }
+
+  .contador { display: flex; align-items: center; }
+  .contador button {
+    width: 44px; height: 44px; font: 700 22px/1 Inter, system-ui, sans-serif;
+    color: var(--tinta); background: none; border: 0; border-radius: 8px; cursor: pointer;
+  }
+  .contador button:hover:not(:disabled) { background: #e6e6e1; }
+  .contador button:disabled { color: #b5b5b0; cursor: default; }
+  .contador output { min-width: 48px; text-align: center; font-weight: 600; font-variant-numeric: tabular-nums; }
+
+  textarea {
+    grid-column: 1 / -1; width: calc(100% - 40px); margin-left: 40px; display: block;
+    font: 400 16px/1.35 Inter, system-ui, sans-serif; color: var(--tinta);
+    background: #fff; border: 1px solid var(--linea); border-radius: 8px;
+    padding: 9px 11px; resize: none; overflow: hidden;
+  }
+  textarea::placeholder { color: #73736e; }
+  :focus-visible { outline: 3px solid var(--naranja-texto); outline-offset: 2px; }
+
+  .importante { margin-top: 34px; padding: 6px 18px 14px; border-radius: 18px; background: var(--naranja); }
+  .importante h2 { margin: 10px 0 0; }
+  .importante .item { border: 0; }
+  .importante .listo .nombre, .importante small { color: var(--tinta); }
+  .importante input[type=checkbox]:checked { background-color: var(--tinta); border-color: var(--tinta); }
+  .importante textarea { border-color: transparent; }
+  .importante :focus-visible { outline-color: var(--tinta); }
+
+  .aviso { margin: 28px 0 0; font-weight: 600; }
+  #error { color: var(--naranja-texto); }
+  footer { margin-top: 44px; color: var(--gris); font-size: 14px; }
+  [hidden] { display: none !important; }
+
+  @media (min-width: 700px) {
+    .item { grid-template-columns: 1fr 136px 300px; }
+    textarea { grid-column: 3; width: 100%; margin: 0; }
+  }
+  @media (prefers-reduced-motion: reduce) { .barra div { transition: none; } }
+</style>
+</head>
+<body>
+<main class="hoja">
+  <h1>¿Qué llevar?</h1>
+  <div class="avance">
+    <div class="avance-fila">
+      <span id="cuenta" aria-live="polite"></span>
+      <div class="filtros" role="group" aria-label="Qué mostrar">
+        <button type="button" data-filtro="todo" aria-pressed="true">Todo</button>
+        <button type="button" data-filtro="falta" aria-pressed="false">Me falta</button>
+      </div>
+    </div>
+    <div class="barra"><div id="barra"></div></div>
+  </div>
+  <p class="aviso" id="error" role="alert" hidden>Este navegador no está guardando los cambios. Abrí la página fuera del modo incógnito.</p>
+  <div id="lista"></div>
+  <p class="aviso" id="completo" hidden>¡Tenés todo! Valija lista para el viaje.</p>
+  <footer>
+    Lo que marcás y anotás queda guardado solo en este dispositivo.<br>
+    Desarrollado por Diego David Castro
+  </footer>
+</main>
+
+<script>
+// Los id identifican lo guardado: si se edita la lista, no cambiarlos.
+const SECCIONES = [
+  { titulo: 'Indumentaria diaria y accesorios', items: [
+    { id: 'calzados', cant: 3, nombre: 'Calzados', detalle: 'Zapatillas o botas' },
+    { id: 'buzos', cant: 2, nombre: 'Buzos' },
+    { id: 'termicas', cant: 2, nombre: 'Remeras térmicas' },
+    { id: 'pantalon-deportivo', cant: 1, nombre: 'Pantalón deportivo' },
+    { id: 'remeras', cant: 4, nombre: 'Remeras', detalle: 'Manga larga o corta' },
+    { id: 'medias', cant: 12, nombre: 'Pares de medias' },
+    { id: 'ropa-interior', nombre: 'Ropa interior' },
+    { id: 'jeans', cant: 3, nombre: 'Jeans' },
+    { id: 'pantalon-corto', cant: 1, nombre: 'Pantalón corto' },
+    { id: 'gorro-lana', cant: 1, nombre: 'Gorro de lana' },
+    { id: 'gorra-sol', cant: 1, nombre: 'Gorra de sol' },
+    { id: 'guantes', cant: 1, nombre: 'Par de guantes termo-impermeables' },
+    { id: 'lentes', nombre: 'Lentes de sol' },
+    { id: 'protector', nombre: 'Protector solar' },
+    { id: 'personales', nombre: 'Objetos personales' }
+  ]},
+  { titulo: '¡Importante!', destacada: true, items: [
+    { id: 'zapatillas-barro', cant: 1, nombre: 'Par de zapatillas auxiliares', detalle: 'Para las actividades que incluyan barro' }
+  ]},
+  { titulo: 'Indumentaria especial', items: [
+    { id: 'camiseta', nombre: 'Camiseta de Argentina' },
+    { id: 'disfraz', cant: 1, nombre: 'Disfraz' },
+    { id: 'rojo', cant: 1, nombre: 'Prenda/outfit rojo' },
+    { id: 'estudiante', cant: 1, nombre: 'Prenda/outfit de estudiante' },
+    { id: 'blanco', cant: 1, nombre: 'Prenda/outfit blanco' },
+    { id: 'fluo', cant: 1, nombre: 'Prenda/outfit fluo' },
+    { id: 'bizarro', cant: 1, nombre: 'Prenda/outfit bizarro' },
+    { id: 'negro', cant: 1, nombre: 'Prenda/outfit negro' },
+    { id: 'velas', cant: 1, nombre: 'Prenda/outfit para Show de Velas' }
+  ]},
+  { titulo: 'Documentación', items: [
+    { id: 'ficha', nombre: 'Ficha médica', detalle: 'Impresa, firmada y sellada por el médico. También la del pasajero acompañante.' },
+    { id: 'dni', nombre: 'DNI vigente o pasaporte actualizado' },
+    { id: 'cupon', nombre: 'Cupón de tasa de embarque y cobertura' }
+  ]}
+];
+
+const CLAVE = 'valija-egresados';
+const $ = id => document.getElementById(id);
+let datos = {};
+try { datos = JSON.parse(localStorage.getItem(CLAVE)) || {}; } catch (e) {}
+let filtro = 'todo';
+const filas = [];
+
+function guardar() {
+  try { localStorage.setItem(CLAVE, JSON.stringify(datos)); $('error').hidden = true; }
+  catch (e) { $('error').hidden = false; }
+}
+
+function crear(tag, props = {}, ...hijos) {
+  const el = Object.assign(document.createElement(tag), props);
+  el.append(...hijos);
+  return el;
+}
+
+function ajustarAlto(nota) {
+  nota.style.height = 'auto';
+  nota.style.height = nota.scrollHeight + 2 + 'px';
+}
+
+function crearFila(item) {
+  const total = item.cant || 1;
+  const d = datos[item.id] = Object.assign({ tengo: 0, nota: '' }, datos[item.id]);
+  const check = crear('input', { type: 'checkbox' });
+  const texto = crear('span', {}, crear('span', { className: 'nombre' },
+    ...(item.cant ? [crear('b', { textContent: item.cant }), ' '] : []), item.nombre));
+  if (item.detalle) texto.append(crear('small', { textContent: item.detalle }));
+  const li = crear('li', { className: 'item' }, crear('label', {}, check, texto));
+
+  const poner = n => { d.tengo = Math.max(0, Math.min(total, n)); guardar(); actualizar(); };
+  check.onchange = () => poner(check.checked ? total : 0);
+
+  let menos, mas, valor;
+  if (total > 1) {
+    menos = crear('button', { type: 'button', textContent: '−', onclick: () => poner(d.tengo - 1) });
+    mas = crear('button', { type: 'button', textContent: '+', onclick: () => poner(d.tengo + 1) });
+    menos.setAttribute('aria-label', 'Restar uno: ' + item.nombre);
+    mas.setAttribute('aria-label', 'Sumar uno: ' + item.nombre);
+    valor = crear('output');
+    li.append(crear('div', { className: 'contador' }, menos, valor, mas));
+  }
+
+  const nota = crear('textarea', { rows: 1, value: d.nota, placeholder: 'Observación' });
+  nota.setAttribute('aria-label', 'Observación: ' + item.nombre);
+  nota.oninput = () => { d.nota = nota.value; ajustarAlto(nota); guardar(); };
+  li.append(nota);
+
+  const fila = { li, nota, listo: () => d.tengo >= total, pintar() {
+    check.checked = fila.listo();
+    li.classList.toggle('listo', fila.listo());
+    li.hidden = filtro === 'falta' && fila.listo();
+    if (valor) {
+      valor.textContent = d.tengo + '/' + total;
+      menos.disabled = d.tengo === 0;
+      mas.disabled = d.tengo === total;
+    }
+  }};
+  filas.push(fila);
+  return li;
+}
+
+function actualizar() {
+  filas.forEach(f => f.pintar());
+  document.querySelectorAll('section').forEach(s => {
+    s.hidden = !s.querySelector('.item:not([hidden])');
+  });
+  const listos = filas.filter(f => f.listo()).length;
+  $('cuenta').textContent = `Tengo ${listos} de ${filas.length}`;
+  $('barra').style.width = listos / filas.length * 100 + '%';
+  $('completo').hidden = listos < filas.length;
+}
+
+const ajustarNotas = () => filas.forEach(f => { if (!f.li.hidden) ajustarAlto(f.nota); });
+
+SECCIONES.forEach(s => $('lista').append(
+  crear('section', { className: s.destacada ? 'importante' : '' },
+    crear('h2', { textContent: s.titulo }), crear('ul', {}, ...s.items.map(crearFila)))));
+
+const botones = document.querySelectorAll('[data-filtro]');
+botones.forEach(b => b.onclick = () => {
+  filtro = b.dataset.filtro;
+  botones.forEach(x => x.setAttribute('aria-pressed', x === b));
+  actualizar(); ajustarNotas();
+});
+addEventListener('resize', ajustarNotas);
+if (document.fonts) document.fonts.ready.then(ajustarNotas);
+guardar(); actualizar(); ajustarNotas();
+</script>
+</body>
+</html>
